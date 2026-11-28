@@ -58,6 +58,7 @@ from symbolic_regression.selection import (
     validation_pareto_front,
 )
 from symbolic_regression.temporal import (
+    TEMPORAL_DIAGNOSTIC_RULE,
     AggregateMetrics,
     FoldEvaluation,
     MetricSummary,
@@ -65,9 +66,11 @@ from symbolic_regression.temporal import (
     TemporalCandidate,
     TemporalSearch,
     TemporalSearchResult,
+    TemporalSelection,
     TimeSplit,
     aggregate_metrics,
     make_time_splits,
+    select_temporal_candidate,
 )
 from symbolic_regression.transforms import (
     canonicalize,
@@ -82,6 +85,7 @@ __all__ = [
     "CORRIDOR_FRACTION",
     "SELECTION_METHOD",
     "SELECTION_RULE",
+    "TEMPORAL_DIAGNOSTIC_RULE",
     "UNARY_PRIMITIVES",
     "AggregateMetrics",
     "Binary",
@@ -123,6 +127,7 @@ __all__ = [
     "TemporalCandidate",
     "TemporalSearch",
     "TemporalSearchResult",
+    "TemporalSelection",
     "TimeSplit",
     "TreeGenerator",
     "TreeGeneratorConfig",
@@ -138,6 +143,7 @@ __all__ = [
     "ranked_candidates",
     "replace_subtree",
     "select_from_pareto_front",
+    "select_temporal_candidate",
     "subtree_at",
     "validation_pareto_front",
 ]

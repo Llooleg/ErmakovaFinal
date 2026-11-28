@@ -199,6 +199,11 @@ class TemporalSearchTests(unittest.TestCase):
         self.assertTrue(linear.all_splits_corridor_satisfied)
         self.assertIsNotNone(linear.metrics)
         self.assertEqual(len(linear.evaluations), 2)
+        self.assertEqual(result.selection_status, "selected")
+        self.assertEqual(result.selected_candidate, linear)
+        self.assertEqual(result.best_candidate, linear)
+        self.assertIn(linear, result.pareto_front)
+        self.assertTrue(result.selected_candidate.corridor_satisfied)
 
         rmse_values = []
         for index, evaluation in enumerate(linear.evaluations):
@@ -255,6 +260,15 @@ class TemporalSearchTests(unittest.TestCase):
             )
 
         self.assertEqual(signature(first), signature(second))
+        self.assertEqual(
+            tuple(item.structural_key for item in first.pareto_front),
+            tuple(item.structural_key for item in second.pareto_front),
+        )
+        self.assertEqual(
+            first.selected_candidate.structural_key,
+            second.selected_candidate.structural_key,
+        )
+        self.assertEqual(first.selection_status, second.selection_status)
         self.assertEqual(
             first.cross_evaluation_count,
             second.cross_evaluation_count,

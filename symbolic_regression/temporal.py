@@ -8,6 +8,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from types import MappingProxyType
 
+from symbolic_regression.expressions import Complexity
 from symbolic_regression.generator import TreeGeneratorConfig
 from symbolic_regression.gp import (
     GPConfig,
@@ -20,7 +21,15 @@ from symbolic_regression.metrics import (
     MetricsResult,
 )
 from symbolic_regression.optimizer import OptimizationConfig
-from symbolic_regression.selection import Candidate
+from symbolic_regression.selection import (
+    SELECTION_RULE,
+    Candidate,
+    select_from_pareto_front,
+    validation_pareto_front,
+)
+
+
+TEMPORAL_DIAGNOSTIC_RULE = "minimum-worst-split-corridor-violation"
 
 
 @dataclass(frozen=True, slots=True)
@@ -119,8 +128,24 @@ class TemporalCandidate:
         return self.source.structural_key
 
     @property
+    def complexity(self) -> Complexity:
+        return self.source.complexity
+
+    @property
+    def weighted_complexity(self) -> float:
+        return self.source.weighted_complexity
+
+    @property
+    def selection_rmse(self) -> float:
+        """Return mean validation RMSE across all complete folds."""
+
+        if self.metrics is None:
+            return math.inf
+        return self.metrics.rmse.mean
+
+    @property
     def valid_on_all_splits(self) -> bool:
-        return all(
+        return bool(self.evaluations) and all(
             evaluation.candidate is not None
             for evaluation in self.evaluations
         )
@@ -133,6 +158,32 @@ class TemporalCandidate:
             if evaluation.candidate is not None
         )
 
+    @property
+    def corridor_satisfied(self) -> bool:
+        return self.all_splits_corridor_satisfied
+
+    @property
+    def corridor_violation(self) -> float:
+        """Return the worst fold violation without averaging it away."""
+
+        if not self.valid_on_all_splits:
+            return math.inf
+        return max(
+            evaluation.candidate.corridor_violation
+            for evaluation in self.evaluations
+            if evaluation.candidate is not None
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class TemporalSelection:
+    """Cross-split Pareto front and its explicitly classified selection."""
+
+    pareto_front: tuple[TemporalCandidate, ...]
+    selected_candidate: TemporalCandidate | None
+    selection_rule: str | None
+    selection_status: str
+
 
 @dataclass(frozen=True, slots=True)
 class TemporalSearchResult:
@@ -140,6 +191,10 @@ class TemporalSearchResult:
 
     split_results: tuple[SplitSearchResult, ...]
     candidates: tuple[TemporalCandidate, ...]
+    pareto_front: tuple[TemporalCandidate, ...]
+    selected_candidate: TemporalCandidate | None
+    selection_rule: str | None
+    selection_status: str
     config: GPConfig
     generator_config: TreeGeneratorConfig
     optimization_config: OptimizationConfig
@@ -151,6 +206,10 @@ class TemporalSearchResult:
     @property
     def seed(self) -> int:
         return self.config.seed
+
+    @property
+    def best_candidate(self) -> TemporalCandidate | None:
+        return self.selected_candidate
 
     @property
     def valid_candidates(self) -> tuple[TemporalCandidate, ...]:
@@ -223,6 +282,65 @@ def aggregate_metrics(
         coverage_5_prediction=_metric_summary(
             tuple(item.coverage_5_prediction for item in metrics)
         ),
+    )
+
+
+def select_temporal_candidate(
+    candidates: Sequence[TemporalCandidate],
+    minimum_relative_improvement: float,
+    rmse_tolerance: float,
+) -> TemporalSelection:
+    """Select one structure using only aggregated internal validation."""
+
+    selectable = tuple(
+        candidate
+        for candidate in candidates
+        if candidate.valid_on_all_splits
+        and candidate.metrics is not None
+        and math.isfinite(candidate.selection_rmse)
+        and math.isfinite(candidate.corridor_violation)
+    )
+    if not selectable:
+        return TemporalSelection(
+            pareto_front=(),
+            selected_candidate=None,
+            selection_rule=None,
+            selection_status="no_selectable_candidate",
+        )
+
+    front = validation_pareto_front(selectable)
+    rmse_selected = select_from_pareto_front(
+        front,
+        minimum_relative_improvement,
+        rmse_tolerance,
+    )
+    if any(candidate.corridor_satisfied for candidate in front):
+        return TemporalSelection(
+            pareto_front=front,
+            selected_candidate=rmse_selected,
+            selection_rule=SELECTION_RULE,
+            selection_status="selected",
+        )
+
+    diagnostic = min(front, key=_diagnostic_selection_key)
+    return TemporalSelection(
+        pareto_front=front,
+        selected_candidate=diagnostic,
+        selection_rule=TEMPORAL_DIAGNOSTIC_RULE,
+        selection_status="diagnostic_no_corridor_candidate",
+    )
+
+
+def _diagnostic_selection_key(
+    candidate: TemporalCandidate,
+) -> tuple[float, float, float, int, int, str]:
+    return (
+        candidate.corridor_violation,
+        candidate.selection_rmse,
+        candidate.weighted_complexity,
+        candidate.complexity.node_count,
+        candidate.complexity.free_parameters,
+        candidate.structural_key,
     )
 
 
@@ -366,9 +484,18 @@ class TemporalSearch:
                 item.structural_key,
             )
         )
+        selection = select_temporal_candidate(
+            candidates,
+            self.config.minimum_relative_rmse_improvement,
+            self.config.rmse_tolerance,
+        )
         return TemporalSearchResult(
             split_results=tuple(split_results),
             candidates=tuple(candidates),
+            pareto_front=selection.pareto_front,
+            selected_candidate=selection.selected_candidate,
+            selection_rule=selection.selection_rule,
+            selection_status=selection.selection_status,
             config=self.config,
             generator_config=self.generator_config,
             optimization_config=self.optimization_config,

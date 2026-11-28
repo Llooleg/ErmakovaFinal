@@ -29,6 +29,12 @@ class Candidate:
     structural_key: str
 
     @property
+    def selection_rmse(self) -> float:
+        """Return the single-partition RMSE used by selection."""
+
+        return self.validation_metrics.rmse
+
+    @property
     def corridor_satisfied(self) -> bool:
         return self.validation_metrics.corridor_satisfied
 
@@ -41,10 +47,13 @@ class Candidate:
 class CandidateProtocol(Protocol):
     """Structural interface used by the generic selection algorithms."""
 
-    validation_metrics: MetricsResult
     complexity: Complexity
     weighted_complexity: float
     structural_key: str
+
+    @property
+    def selection_rmse(self) -> float:
+        raise NotImplementedError
 
     @property
     def corridor_satisfied(self) -> bool:
@@ -160,10 +169,10 @@ def select_from_pareto_front(
     ordered = tuple(sorted(candidates, key=_complexity_order_key))
     selected = ordered[0]
     for candidate in ordered[1:]:
-        previous_rmse = selected.validation_metrics.rmse
+        previous_rmse = selected.selection_rmse
         if previous_rmse == 0:
             break
-        candidate_rmse = candidate.validation_metrics.rmse
+        candidate_rmse = candidate.selection_rmse
         reduction = previous_rmse - candidate_rmse
         relative_improvement = reduction / previous_rmse
         if reduction <= rmse_tolerance:
@@ -172,13 +181,11 @@ def select_from_pareto_front(
             break
         selected = candidate
 
-    selected_rmse = selected.validation_metrics.rmse
+    selected_rmse = selected.selection_rmse
     ties = tuple(
         candidate
         for candidate in ordered
-        if abs(
-            candidate.validation_metrics.rmse - selected_rmse
-        ) <= rmse_tolerance
+        if abs(candidate.selection_rmse - selected_rmse) <= rmse_tolerance
     )
     return min(ties, key=_rmse_tie_key)
 
@@ -291,7 +298,7 @@ def _crowding_distances(
 
 
 def _accuracy_objectives(candidate: CandidateT) -> tuple[float, float]:
-    return candidate.validation_metrics.rmse, candidate.weighted_complexity
+    return candidate.selection_rmse, candidate.weighted_complexity
 
 
 def _diagnostic_objectives(
@@ -299,7 +306,7 @@ def _diagnostic_objectives(
 ) -> tuple[float, float, float]:
     return (
         candidate.corridor_violation,
-        candidate.validation_metrics.rmse,
+        candidate.selection_rmse,
         candidate.weighted_complexity,
     )
 
