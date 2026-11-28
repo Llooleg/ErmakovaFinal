@@ -24,6 +24,13 @@ from symbolic_regression.features import (
     TargetLagFeature,
 )
 from symbolic_regression.generator import TreeGenerator, TreeGeneratorConfig
+from symbolic_regression.gp import (
+    GenerationSummary,
+    GPConfig,
+    GPExecutionError,
+    GPEngine,
+    SearchResult,
+)
 from symbolic_regression.metrics import (
     CORRIDOR_FRACTION,
     CorridorConfig,
@@ -40,6 +47,16 @@ from symbolic_regression.optimizer import (
     ParameterOptimizer,
 )
 from symbolic_regression.primitives import BINARY_PRIMITIVES, UNARY_PRIMITIVES
+from symbolic_regression.selection import (
+    SELECTION_METHOD,
+    SELECTION_RULE,
+    Candidate,
+    RankedCandidate,
+    nsga_order,
+    ranked_candidates,
+    select_from_pareto_front,
+    validation_pareto_front,
+)
 from symbolic_regression.transforms import (
     canonicalize,
     iter_subtrees,
@@ -51,8 +68,11 @@ from symbolic_regression.transforms import (
 __all__ = [
     "BINARY_PRIMITIVES",
     "CORRIDOR_FRACTION",
+    "SELECTION_METHOD",
+    "SELECTION_RULE",
     "UNARY_PRIMITIVES",
     "Binary",
+    "Candidate",
     "Complexity",
     "Constant",
     "CorridorConfig",
@@ -66,8 +86,12 @@ __all__ = [
     "FeatureObservation",
     "FeatureProvider",
     "FeatureProviderConfig",
+    "GenerationSummary",
     "GeneticOperationError",
     "GeneticOperators",
+    "GPConfig",
+    "GPEngine",
+    "GPExecutionError",
     "MetricsEvaluator",
     "MetricsResult",
     "Observation",
@@ -77,6 +101,8 @@ __all__ = [
     "ParameterNode",
     "ParameterOptimizer",
     "Power",
+    "RankedCandidate",
+    "SearchResult",
     "TargetLagFeature",
     "TreeGenerator",
     "TreeGeneratorConfig",
@@ -85,7 +111,11 @@ __all__ = [
     "canonicalize",
     "expression_from_dict",
     "iter_subtrees",
+    "nsga_order",
     "prune_subtree",
+    "ranked_candidates",
     "replace_subtree",
+    "select_from_pareto_front",
     "subtree_at",
+    "validation_pareto_front",
 ]
