@@ -226,22 +226,12 @@ class GPEngine:
 
         started = time.perf_counter()
         self._reset_state()
-        train_rows, train_targets = _validated_partition(
+        self._set_partitions(
             train_rows,
             train_targets,
-            self.generator_config.variables,
-            "training",
-        )
-        validation_rows, validation_targets = _validated_partition(
             validation_rows,
             validation_targets,
-            self.generator_config.variables,
-            "validation",
         )
-        self._train_rows = train_rows
-        self._train_targets = train_targets
-        self._validation_rows = validation_rows
-        self._validation_targets = validation_targets
 
         initial, initialization_attempts = self._initialize_population()
         history = [
@@ -295,6 +285,52 @@ class GPEngine:
             ),
             elapsed_seconds=time.perf_counter() - started,
         )
+
+    def evaluate_candidate(
+        self,
+        expression: Expr,
+        train_rows: Sequence[Mapping[str, float]],
+        train_targets: Sequence[float],
+        validation_rows: Sequence[Mapping[str, float]],
+        validation_targets: Sequence[float],
+    ) -> Candidate:
+        """Reoptimize one structure on train and evaluate it on validation."""
+
+        self._reset_state()
+        self._set_partitions(
+            train_rows,
+            train_targets,
+            validation_rows,
+            validation_targets,
+        )
+        candidate = self._evaluate_candidate(expression)
+        if candidate is None:
+            raise self._execution_error("candidate evaluation was rejected")
+        return candidate
+
+    def _set_partitions(
+        self,
+        train_rows: Sequence[Mapping[str, float]],
+        train_targets: Sequence[float],
+        validation_rows: Sequence[Mapping[str, float]],
+        validation_targets: Sequence[float],
+    ) -> None:
+        train_rows, train_targets = _validated_partition(
+            train_rows,
+            train_targets,
+            self.generator_config.variables,
+            "training",
+        )
+        validation_rows, validation_targets = _validated_partition(
+            validation_rows,
+            validation_targets,
+            self.generator_config.variables,
+            "validation",
+        )
+        self._train_rows = train_rows
+        self._train_targets = train_targets
+        self._validation_rows = validation_rows
+        self._validation_targets = validation_targets
 
     def _reset_state(self) -> None:
         self._random = random.Random(self.config.seed)
