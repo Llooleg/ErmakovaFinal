@@ -14,9 +14,20 @@ from symbolic_regression.expressions import (
     expression_from_dict,
 )
 from symbolic_regression.generator import TreeGenerator, TreeGeneratorConfig
+from symbolic_regression.metrics import (
+    CORRIDOR_FRACTION,
+    CorridorConfig,
+    MetricsEvaluator,
+    MetricsResult,
+)
 from symbolic_regression.operators import (
     GeneticOperationError,
     GeneticOperators,
+)
+from symbolic_regression.optimizer import (
+    OptimizationConfig,
+    OptimizationResult,
+    ParameterOptimizer,
 )
 from symbolic_regression.primitives import BINARY_PRIMITIVES, UNARY_PRIMITIVES
 from symbolic_regression.transforms import (
@@ -29,16 +40,23 @@ from symbolic_regression.transforms import (
 
 __all__ = [
     "BINARY_PRIMITIVES",
+    "CORRIDOR_FRACTION",
     "UNARY_PRIMITIVES",
     "Binary",
     "Complexity",
     "Constant",
+    "CorridorConfig",
     "Expr",
     "ExpressionEvaluationError",
     "GeneticOperationError",
     "GeneticOperators",
+    "MetricsEvaluator",
+    "MetricsResult",
+    "OptimizationConfig",
+    "OptimizationResult",
     "Parameter",
     "ParameterNode",
+    "ParameterOptimizer",
     "Power",
     "TreeGenerator",
     "TreeGeneratorConfig",
